@@ -1,0 +1,6 @@
+{
+  "name": "LAAM – Interactive Return Guide",
+  "description": "Step-by-step interactive return guide for LAAM.pk customers with full-screen screenshot instructions and a secure admin content management system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,161 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Exclusive single-admin lock to muhammad.faizan@laam.pk
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'muhammad.faizan@laam.pk';
+    }
+
+    // --- Validation Blueprints ---
+    function isValidGuideSettings(data) {
+      return data.keys().hasAll([
+          'guidePublished',
+          'heading',
+          'subtitle',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'guidePublished',
+          'heading',
+          'subtitle',
+          'policyNote',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.guidePublished is bool
+        && data.heading is string && data.heading.size() >= 1 && data.heading.size() <= 140
+        && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 400
+        && (!data.keys().hasAny(['policyNote']) || (data.policyNote is string && data.policyNote.size() <= 500))
+        && isValidId(data.updatedBy) && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReturnStep(data) {
+      return data.keys().hasAll([
+          'order',
+          'title',
+          'description',
+          'status',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'order',
+          'title',
+          'description',
+          'additionalNotes',
+          'screenshotUrl',
+          'screenshotAlt',
+          'screenshotWidth',
+          'screenshotHeight',
+          'screenshotSizeKb',
+          'status',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.order is int && data.order >= 0 && data.order <= 500
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 3000
+        && (!data.keys().hasAny(['additionalNotes']) || (data.additionalNotes is string && data.additionalNotes.size() <= 1000))
+        && (!data.keys().hasAny(['screenshotUrl']) || (data.screenshotUrl is string && data.screenshotUrl.size() <= 750000))
+        && (!data.keys().hasAny(['screenshotAlt']) || (data.screenshotAlt is string && data.screenshotAlt.size() <= 200))
+        && (!data.keys().hasAny(['screenshotWidth']) || (data.screenshotWidth is int && data.screenshotWidth >= 0 && data.screenshotWidth <= 10000))
+        && (!data.keys().hasAny(['screenshotHeight']) || (data.screenshotHeight is int && data.screenshotHeight >= 0 && data.screenshotHeight <= 10000))
+        && (!data.keys().hasAny(['screenshotSizeKb']) || (data.screenshotSizeKb is int && data.screenshotSizeKb >= 0 && data.screenshotSizeKb <= 1024))
+        && data.status in ['published', 'draft']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Public guide configuration (singleton at /guideSettings/main)
+    match /guideSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'main' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && isValidGuideSettings(incoming());
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && isValidGuideSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'guidePublished',
+          'heading',
+          'subtitle',
+          'policyNote',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Return guide steps
+    match /steps/{stepId} {
+      allow get: if isValidId(stepId) && (isAdmin() || existing().status == 'published');
+      allow list: if isAdmin() || resource.data.status == 'published';
+
+      allow create: if isAdmin()
+        && isValidId(stepId)
+        && isValidReturnStep(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(stepId)
+        && isValidReturnStep(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'order',
+          'title',
+          'description',
+          'additionalNotes',
+          'screenshotUrl',
+          'screenshotAlt',
+          'screenshotWidth',
+          'screenshotHeight',
+          'screenshotSizeKb',
+          'status',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(stepId);
+    }
+  }
+}

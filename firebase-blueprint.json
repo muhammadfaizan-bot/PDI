@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "GuideSettings": {
+      "title": "GuideSettings",
+      "description": "Global configuration and publish state for the LAAM Return & Issue Guide.",
+      "type": "object",
+      "properties": {
+        "guidePublished": {
+          "type": "boolean",
+          "description": "Whether the customer-facing guide is publicly visible."
+        },
+        "heading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Main heading shown at the top of the public guide."
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Introductory description shown below the main heading."
+        },
+        "policyNote": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Policy note shown below the steps explaining local returns vs international compensation."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who last updated settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "guidePublished",
+        "heading",
+        "subtitle",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "ReturnStep": {
+      "title": "ReturnStep",
+      "description": "An individual step in the LAAM customer return and issue guide.",
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "integer",
+          "description": "Zero-based display order index (0 to 500)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Short step title."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Written instructions for the customer."
+        },
+        "additionalNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional helpful tip or note for the step."
+        },
+        "screenshotUrl": {
+          "type": "string",
+          "maxLength": 750000,
+          "description": "Optimized screenshot data URL or local asset path."
+        },
+        "screenshotAlt": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Accessible alt description for the screenshot."
+        },
+        "screenshotWidth": {
+          "type": "integer",
+          "description": "Intrinsic pixel width of the optimized screenshot."
+        },
+        "screenshotHeight": {
+          "type": "integer",
+          "description": "Intrinsic pixel height of the optimized screenshot."
+        },
+        "screenshotSizeKb": {
+          "type": "integer",
+          "description": "Optimized image size in kilobytes."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"],
+          "description": "Publish status of the step."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who created the step."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the step was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the step was last updated."
+        }
+      },
+      "required": [
+        "order",
+        "title",
+        "description",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/guideSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/GuideSettings" },
+      "description": "Singleton guide settings document at /guideSettings/main."
+    },
+    "/steps/{stepId}": {
+      "schema": { "$ref": "#/entities/ReturnStep" },
+      "description": "Ordered step-by-step instructions and screenshots for the return and issue guide."
+    }
+  }
+}
