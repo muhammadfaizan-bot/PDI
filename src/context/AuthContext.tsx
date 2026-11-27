@@ -46,6 +46,9 @@ function mapFirebaseAuthError(err: unknown): string {
   if (code === 'auth/too-many-requests') {
     return 'Too many login attempts. Please wait a moment and try again.';
   }
+  if (code === 'auth/unauthorized-domain') {
+    return `This domain (${window.location.hostname}) is not authorized in Firebase yet. Add "${window.location.hostname}" under Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+  }
   if (code === 'auth/popup-closed-by-user') {
     return 'Google sign-in popup was closed before completion.';
   }
